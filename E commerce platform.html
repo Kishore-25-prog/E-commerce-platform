@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>NovaStore — Demo E-Commerce Portal</title>
+  <style>
+    /* ---- Basic Reset ---- */
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%;font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;background:linear-gradient(180deg,#f7f8fc,#eef2ff);color:#102a43}
+    a{color:inherit;text-decoration:none}
+
+    /* ---- Layout ---- */
+    header{background:#fff;padding:14px 20px;box-shadow:0 4px 14px rgba(2,6,23,0.06);position:sticky;top:0;z-index:50}
+    .container{max-width:1100px;margin:18px auto;padding:0 18px}
+    .brand{font-weight:800;color:#5b21b6;font-size:20px}
+    nav .menu{display:flex;gap:10px;margin-left:18px}
+    .btn{background:#5b21b6;color:#fff;padding:8px 12px;border-radius:8px;border:none;cursor:pointer}
+    .ghost{background:transparent;border:1px solid #c7c9d9;padding:8px 12px;border-radius:8px}
+
+    /* ---- Grid ---- */
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:18px}
+    .card{background:#fff;border-radius:12px;padding:14px;box-shadow:0 6px 18px rgba(9,30,66,0.04)}
+
+    /* ---- Product list ---- */
+    .products{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+    .product{border-radius:10px;padding:12px;background:linear-gradient(180deg,#fff,#fbfbff);display:flex;flex-direction:column;justify-content:space-between;height:220px}
+    .p-title{font-weight:700;margin-bottom:6px}
+    .p-desc{font-size:12px;color:#475569}
+    .p-price{font-weight:800;color:#0f172a}
+    .p-actions{display:flex;gap:8px;margin-top:8px}
+
+    /* ---- Login modal ---- */
+    .overlay{position:fixed;inset:0;background:rgba(2,6,23,0.45);display:flex;align-items:center;justify-content:center;padding:18px}
+    .login-card{width:920px;background:linear-gradient(180deg,#fff,#f8fafc);border-radius:14px;display:grid;grid-template-columns:1fr 1fr;overflow:hidden}
+    .login-left{background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff;padding:28px;display:flex;flex-direction:column;gap:12px}
+    .login-right{padding:22px}
+    .input{width:100%;padding:10px;border-radius:8px;border:1px solid #e6e9f2;margin-top:8px}
+    .error{color:#b91c1c;font-size:13px;margin-top:6px}
+
+    /* ---- Small UI ---- */
+    .small{font-size:13px;color:#475569}
+    .muted{font-size:12px;color:#64748b}
+
+    /* ---- Receipt print styles ---- */
+    @media print{
+      body *{visibility:hidden}
+      #receipt-printout, #receipt-printout *{visibility:visible}
+      #receipt-printout{position:fixed;left:0;top:0;width:100%}
+    }
+
+    /* ---- Responsive ---- */
+    @media (max-width:900px){.grid{grid-template-columns:1fr}.login-card{width:100%;grid-template-columns:1fr}.container{padding:0 12px}}
+
+    /* ---- playful micro-anim ---- */
+    .product:hover{transform:translateY(-6px);box-shadow:0 14px 36px rgba(99,102,241,0.12);transition:all .18s}
+    .pulse{animation:pulse 2s infinite}
+    @keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.02)}100%{transform:scale(1)}}
+
+    /* ---- footer ---- */
+    footer{margin-top:20px;padding:20px;text-align:center;color:#475569}
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="container" style="display:flex;align-items:center;justify-content:space-between">
+    <div style="display:flex;align-items:center">
+      <div class="brand">NovaStore</div>
+      <nav style="display:flex;align-items:center;margin-left:18px">
+        <div class="menu">
+          <button class="ghost" data-nav="home">Home</button>
+          <button class="ghost" data-nav="products">Product Items</button>
+          <button class="ghost" data-nav="contact">Contact Us</button>
+          <button class="ghost" data-nav="about">About Us</button>
+        </div>
+      </nav>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:center">
+      <div class="muted">Wishlist: <span id="wishlist-count">0</span></div>
+      <div class="muted">Orders: <span id="orders-count">0</span></div>
+      <button class="btn" id="cart-btn">Cart (<span id="cart-count">0</span>)</button>
+      <button class="ghost" id="login-btn">Login</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div id="main-area" class="grid">
+    <div>
+      <div id="page-home" class="card" style="margin-bottom:14px">
+        <h2>Discover something new — make it yours</h2>
+        <p class="muted" style="margin-top:8px">Interactive demo e-commerce portal (HTML/CSS/JS). Explore products, use QR payment, and get a printable receipt.</p>
+        <div style="margin-top:12px">
+          <button class="btn" data-nav="products">Start shopping</button>
+        </div>
+      </div>
+
+      <div id="page-products" class="card" style="display:none">
+        <h3>Product Items</h3>
+        <div class="small muted" style="margin-top:6px">Click a product for details, add to cart, or wishlist. At least 15 products provided.</div>
+        <div id="products-grid" class="products" style="margin-top:12px"></div>
+      </div>
+
+      <div id="page-contact" class="card" style="display:none">
+        <h3>Contact Us</h3>
+        <p class="muted" style="margin-top:8px">Have questions? Send a message.</p>
+        <form id="contact-form" style="margin-top:10px;display:flex;flex-direction:column;gap:10px">
+          <input class="input" placeholder="Your name" id="contact-name" />
+          <input class="input" placeholder="Your email" id="contact-email" />
+          <textarea class="input" placeholder="How can we help?" id="contact-msg" rows="5"></textarea>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <button class="btn" type="button" id="contact-send">Send message</button>
+            <div class="small muted">Or email support@novastore.demo</div>
+          </div>
+        </form>
+      </div>
+
+      <div id="page-about" class="card" style="display:none">
+        <h3>About Us</h3>
+        <p class="muted" style="margin-top:8px">NovaStore is a creative assignment template for a front-end e-commerce portal. Includes login, cart, checkout, reviews, QR payment, and receipt printing.</p>
+      </div>
+
+      <div id="page-wishlist" class="card" style="display:none">
+        <h3>Your Wishlist</h3>
+        <div id="wishlist-items" style="margin-top:10px"></div>
+      </div>
+
+      <div id="page-orders" class="card" style="display:none">
+        <h3>Your Orders</h3>
+        <div id="orders-list" style="margin-top:10px"></div>
+      </div>
+
+    </div>
+
+    <aside>
+      <div id="cart-card" class="card">
+        <h4>Cart</h4>
+        <div id="cart-list" style="margin-top:8px"></div>
+        <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center">
+          <div><strong>Total:</strong> $<span id="cart-total">0.00</span></div>
+          <div>
+            <button class="btn" id="checkout-btn">Checkout</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h4>Customer Care</h4>
+        <p class="muted small">Report issues or request returns. Use the form below to send a quick note.</p>
+        <textarea id="care-note" class="input" rows="3" placeholder="Describe issue..."></textarea>
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button class="btn" id="care-submit">Submit</button>
+          <button class="ghost" id="go-contact">Contact page</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h4>Quick Actions</h4>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+          <button class="ghost" id="load-sample">Load sample cart</button>
+          <button class="ghost" id="print-receipt">Print last receipt</button>
+        </div>
+      </div>
+
+    </aside>
+  </div>
+</main>
+
+<footer>
+  NovaStore Demo • Creative interactive e-commerce portal — built with plain HTML/CSS/JS
+</footer>
+
+<!-- Login / Register overlay -->
+<div id="login-overlay" class="overlay" style="display:none">
+  <div class="login-card">
+    <div class="login-left">
+      <h2 style="font-size:22px">Welcome to NovaStore</h2>
+      <p class="small">A playful demo marketplace — quick-login available for convenience.</p>
+      <div style="margin-top:auto">
+        <button class="btn" id="quick-login">Quick Start (Demo)</button>
+      </div>
+    </div>
+    <div class="login-right">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong id="auth-title">Sign in to NovaStore</strong>
+        <small class="muted"><a href="#" id="toggle-auth">Register</a></small>
+      </div>
+      <form id="auth-form" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
+        <input id="auth-name" class="input" placeholder="Full name (register)" style="display:none" />
+        <input id="auth-email" class="input" placeholder="Email" />
+        <input id="auth-password" class="input" type="password" placeholder="Password" />
+        <input id="auth-confirm" class="input" type="password" placeholder="Confirm password" style="display:none" />
+        <div id="auth-error" class="error" style="display:none"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <button class="btn" type="button" id="auth-submit">Sign in</button>
+          <a href="#" class="muted">Forgot?</a>
+        </div>
+      </form>
+      <div style="margin-top:12px;font-size:13px;color:#64748b">By continuing you agree to the demo terms — this is for assignment use.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Receipt printout area (hidden) -->
+<div id="receipt-printout" style="display:none;padding:20px;background:#fff;margin:20px;border-radius:8px">
+  <div style="text-align:center"><h2>NovaStore — Purchase Receipt</h2></div>
+  <div id="receipt-body"></div>
+</div>
+
+<script>
+/* ---------- DATA & STATE ---------- */
+const PRODUCTS = [
+  {id:1,title:'Aurora Noise-Cancelling Headphones',price:99.99,rating:4.6,desc:'Comfortable, long battery'},
+  {id:2,title:'Nova Smartwatch Series 4',price:149.50,rating:4.2,desc:'Heart-rate & GPS'},
+  {id:3,title:'Lumen 4K Action Camera',price:199.00,rating:4.4,desc:'Waterproof, wide-angle'},
+  {id:4,title:'Breeze Portable Fan',price:24.99,rating:4.0,desc:'USB powered'},
+  {id:5,title:'Nimbus Coffee Maker',price:79.90,rating:4.1,desc:'Barista features'},
+  {id:6,title:'Orbit Wireless Charger',price:29.99,rating:4.3,desc:'Fast charging'},
+  {id:7,title:'Glide Ergonomic Mouse',price:34.50,rating:4.5,desc:'Silent clicks'},
+  {id:8,title:'PixelPro Studio Monitor',price:249.00,rating:4.7,desc:'Color-accurate'},
+  {id:9,title:'Hearth Smart Lamp',price:39.99,rating:4.0,desc:'Voice-controlled'},
+  {id:10,title:'Terra Indoor Plant Kit',price:19.99,rating:4.2,desc:'All-in-one gardening'},
+  {id:11,title:'Flash SSD 512GB',price:79.00,rating:4.6,desc:'Super-fast NVMe'},
+  {id:12,title:'Aero Running Shoes',price:89.99,rating:4.3,desc:'Lightweight & comfy'},
+  {id:13,title:'EchoHome Smart Plug',price:14.99,rating:4.0,desc:'Schedule appliances'},
+  {id:14,title:'Canvas Art Print',price:49.00,rating:4.1,desc:'Museum-quality print'},
+  {id:15,title:'Voyage Backpack',price:59.99,rating:4.4,desc:'Water-resistant, 20L'},
+  {id:16,title:'Stellar Bluetooth Speaker',price:45.00,rating:4.2,desc:'360° sound'},
+  {id:17,title:'Comet Drone Mini',price:129.00,rating:4.0,desc:'Stabilized 1080p camera'}
+];
+
+// State persisted in localStorage for demo
+let state = {
+  user: JSON.parse(localStorage.getItem('ns_user')||'null'),
+  cart: JSON.parse(localStorage.getItem('ns_cart')||'[]'),
+  wishlist: JSON.parse(localStorage.getItem('ns_wishlist')||'[]'),
+  orders: JSON.parse(localStorage.getItem('ns_orders')||'[]'),
+  reviews: JSON.parse(localStorage.getItem('ns_reviews')||'{}'),
+  lastOrder: JSON.parse(localStorage.getItem('ns_last')||'null')
+};
+
+/* ---------- HELPERS ---------- */
+const $ = sel=>document.querySelector(sel);
+const $$ = sel=>Array.from(document.querySelectorAll(sel));
+function save(){
+  localStorage.setItem('ns_cart',JSON.stringify(state.cart));
+  localStorage.setItem('ns_wishlist',JSON.stringify(state.wishlist));
+  localStorage.setItem('ns_orders',JSON.stringify(state.orders));
+  localStorage.setItem('ns_reviews',JSON.stringify(state.reviews));
+  localStorage.setItem('ns_last',JSON.stringify(state.lastOrder));
+  if(state.user) localStorage.setItem('ns_user',JSON.stringify(state.user)); else localStorage.removeItem('ns_user');
+  renderCounts();
+}
+function findProduct(id){return PRODUCTS.find(p=>p.id===id)}
+function formatPrice(n){return Number(n).toFixed(2)}
+
+/* ---------- RENDERING ---------- */
+function renderProducts(){
+  const grid = $('#products-grid'); grid.innerHTML='';
+  PRODUCTS.forEach(p=>{
+    const div = document.createElement('div'); div.className='product';
+    div.innerHTML = `
+      <div>
+        <div class="p-title">${p.title}</div>
+        <div class="p-desc">${p.desc}</div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="p-price">$${formatPrice(p.price)}</div>
+          <div class="small muted">⭐ ${p.rating}</div>
+        </div>
+        <div class="p-actions">
+          <button class="btn add" data-id="${p.id}">Add to Cart</button>
+          <button class="ghost wish" data-id="${p.id}">${state.wishlist.find(x=>x.id===p.id)?'Remove ❤️':'Wishlist'}</button>
+          <button class="ghost" data-id="${p.id}" data-action="details">Details</button>
+        </div>
+      </div>`;
+    grid.appendChild(div);
+  });
+}
+
+function renderCart(){
+  const list = $('#cart-list'); list.innerHTML='';
+  if(state.cart.length===0) list.innerHTML = '<div class="small muted">Your cart is empty</div>';
+  else{
+    state.cart.forEach(it=>{
+      const row = document.createElement('div'); row.style.display='flex';row.style.justifyContent='space-between';row.style.alignItems='center';row.style.marginBottom='8px';
+      row.innerHTML = `<div><div style="font-weight:700">${it.title}</div><div class="muted small">$${formatPrice(it.price)}</div></div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <input type="number" min="1" value="${it.qty}" data-id="${it.id}" class="input" style="width:68px;padding:6px" />
+          <button class="ghost remove" data-id="${it.id}">Remove</button>
+        </div>`;
+      list.appendChild(row);
+    });
+  }
+  $('#cart-total').innerText = formatPrice(state.cart.reduce((s,i)=>s+i.price*i.qty,0));
+  $('#cart-count').innerText = state.cart.reduce((s,i)=>s+i.qty,0);
+}
+
+function renderWishlist(){
+  $('#wishlist-items').innerHTML='';
+  if(state.wishlist.length===0) $('#wishlist-items').innerHTML='<div class="small muted">No wishlist items — add some from products.</div>';
+  else{
+    state.wishlist.forEach(p=>{
+      const div = document.createElement('div'); div.style.display='flex';div.style.justifyContent='space-between';div.style.alignItems='center';div.style.marginBottom='8px';
+      div.innerHTML = `<div><strong>${p.title}</strong><div class="muted small">$${formatPrice(p.price)}</div></div>
+      <div style="display:flex;gap:6px"><button class="btn add-from-wish" data-id="${p.id}">Add to cart</button><button class="ghost remove-wish" data-id="${p.id}">Remove</button></div>`;
+      $('#wishlist-items').appendChild(div);
+    });
+  }
+  $('#wishlist-count').innerText = state.wishlist.length;
+}
+
+function renderOrders(){
+  $('#orders-list').innerHTML='';
+  if(state.orders.length===0) $('#orders-list').innerHTML='<div class="small muted">No orders yet.</div>';
+  else{
+    state.orders.forEach(o=>{
+      const d = document.createElement('div'); d.style.borderTop='1px solid #eef2ff'; d.style.paddingTop='8px';
+      d.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>Order #${o.id}</strong><div class="muted small">${o.date}</div></div><div><strong>$${formatPrice(o.total)}</strong></div></div>`;
+      const items = document.createElement('div'); items.className='muted small'; items.style.marginTop='8px';
+      items.innerHTML = '<u>Items</u><br>' + o.items.map(it=>`${it.qty} × ${it.title} — $${formatPrice(it.price)}`).join('<br>');
+      const btns = document.createElement('div'); btns.style.marginTop='8px'; btns.innerHTML = `<button class="ghost print-order" data-id="${o.id}">Print Receipt</button>`;
+      d.appendChild(items); d.appendChild(btns); $('#orders-list').appendChild(d);
+    });
+  }
+  $('#orders-count').innerText = state.orders.length;
+}
+
+function renderCounts(){
+  $('#wishlist-count').innerText = state.wishlist.length;
+  $('#orders-count').innerText = state.orders.length;
+  $('#cart-count').innerText = state.cart.reduce((s,i)=>s+i.qty,0);
+}
+
+/* ---------- ACTIONS ---------- */
+function addToCart(id){
+  const p = findProduct(id);
+  const existing = state.cart.find(c=>c.id===id);
+  if(existing) existing.qty += 1; else state.cart.push({id:p.id,title:p.title,price:p.price,qty:1});
+  save(); renderCart();
+}
+function removeFromCart(id){ state.cart = state.cart.filter(c=>c.id!==id); save(); renderCart(); }
+function changeQty(id,qty){ const it = state.cart.find(c=>c.id===id); if(!it) return; it.qty = qty; if(it.qty<=0) removeFromCart(id); save(); renderCart(); }
+function toggleWishlist(id){ const p = findProduct(id); if(state.wishlist.find(w=>w.id===id)){ state.wishlist = state.wishlist.filter(w=>w.id!==id); } else state.wishlist.push({id:p.id,title:p.title,price:p.price}); save(); renderWishlist(); renderProducts(); }
+
+function placeOrder(delivery,paymentMethod){
+  if(!state.user) return alert('Please login to place order.');
+  if(state.cart.length===0) return alert('Cart is empty.');
+  if(!delivery.name||!delivery.address||!delivery.city) return alert('Please fill delivery address.');
+  const order = { id:Date.now(), user:state.user.email, items:state.cart.map(i=>({...i})), delivery, total: state.cart.reduce((s,i)=>s+i.price*i.qty,0), date:new Date().toLocaleString(), paymentMethod };
+  state.orders.unshift(order); state.lastOrder = order; state.cart = []; save(); renderCart(); renderOrders(); alert('Order placed!');
+}
+
+/* ---------- QR & Receipt ---------- */
+function showReceipt(order){
+  const body = $('#receipt-body'); body.innerHTML = '';
+  const el = document.createElement('div'); el.innerHTML = `
+    <div><strong>Order #${order.id}</strong> — ${order.date}</div>
+    <div style="margin-top:8px"><strong>Customer:</strong> ${order.user}</div>
+    <div style="margin-top:4px"><strong>Delivery:</strong> ${order.delivery.name}, ${order.delivery.address}, ${order.delivery.city} ${order.delivery.zip||''}</div>
+    <div style="margin-top:8px"><strong>Items:</strong><br>${order.items.map(it=>`${it.qty} × ${it.title} — $${formatPrice(it.price)}`).join('<br>')}</div>
+    <div style="margin-top:8px"><strong>Total:</strong> $${formatPrice(order.total)}</div>
+  `;
+  body.appendChild(el);
+  // QR: use Google Chart API
+  const qrData = `Order:${order.id};Amount:${order.total}`;
+  const img = document.createElement('img'); img.src = `https://chart.googleapis.com/chart?cht=qr&chs=200x200&chl=${encodeURIComponent(qrData)}`;
+  img.style.marginTop = '12px'; body.appendChild(img);
+  // show print area
+  $('#receipt-printout').style.display='block'; setTimeout(()=>window.print(),200);
+}
+
+/* ---------- AUTH ---------- */
+function showLogin(){ $('#login-overlay').style.display='flex'; }
+function hideLogin(){ $('#login-overlay').style.display='none'; }
+function loginDemo(){ state.user = {name:'DemoUser',email:'demo@nova.com'}; save(); hideLogin(); alert('Logged in as DemoUser'); }
+function validateRegister(name,email,password,confirm){
+  const errors = [];
+  if(!name || name.length<2) errors.push('Name must be at least 2 chars');
+  if(!/^\S+@\S+\.\S+$/.test(email)) errors.push('Invalid email');
+  if(!password || password.length<6) errors.push('Password min 6 chars');
+  if(password!==confirm) errors.push('Passwords do not match');
+  return errors;
+}
+
+/* ---------- EVENT BINDING ---------- */
+function init(){
+  renderProducts(); renderCart(); renderWishlist(); renderOrders(); renderCounts();
+
+  // Nav
+  $$('[data-nav]').forEach(b=>b.addEventListener('click',e=>{
+    const page = e.currentTarget.getAttribute('data-nav'); showPage(page);
+  }));
+  $('#cart-btn').addEventListener('click',()=>showPage('checkout'));
+  $('#login-btn').addEventListener('click',showLogin);
+  $('#quick-login').addEventListener('click',()=>{ loginDemo(); showPage('products'); });
+
+  // product actions
+  document.body.addEventListener('click',e=>{
+    if(e.target.matches('.add')) addToCart(Number(e.target.dataset.id));
+    if(e.target.matches('.wish')) toggleWishlist(Number(e.target.dataset.id));
+    if(e.target.matches('[data-action="details"]')){ const id=Number(e.target.dataset.id); showDetails(id); }
+    if(e.target.matches('.remove')) removeFromCart(Number(e.target.dataset.id));
+    if(e.target.matches('.remove-wish')){ state.wishlist = state.wishlist.filter(w=>w.id!==Number(e.target.dataset.id)); save(); renderWishlist(); renderProducts(); }
+    if(e.target.matches('.add-from-wish')){ addToCart(Number(e.target.dataset.id)); state.wishlist = state.wishlist.filter(w=>w.id!==Number(e.target.dataset.id)); save(); renderWishlist(); renderProducts(); }
+    if(e.target.matches('.print-order')){ const id = Number(e.target.dataset.id); const o = state.orders.find(x=>x.id===id); if(o) showReceipt(o); }
+  });
+
+  // qty changes
+  document.body.addEventListener('change',e=>{ if(e.target.matches('#cart-list input[type="number"]') || e.target.closest('#cart-list input[type="number"]')){
+    const input = e.target; const id=Number(input.dataset.id); const qty = Number(input.value); changeQty(id,qty);
+  }});
+
+  // checkout
+  $('#checkout-btn').addEventListener('click',()=>showCheckout());
+
+  // auth form
+  let register=false;
+  $('#toggle-auth').addEventListener('click',e=>{ e.preventDefault(); register=!register; $('#auth-name').style.display=register?'block':'none'; $('#auth-confirm').style.display=register?'block':'none'; $('#auth-title').innerText=register?'Create Account':'Sign in to NovaStore'; $('#auth-submit').innerText=register?'Register':'Sign in'; $('#auth-error').style.display='none'; });
+  $('#auth-submit').addEventListener('click',()=>{
+    const name = $('#auth-name').value.trim(); const email = $('#auth-email').value.trim(); const pwd = $('#auth-password').value; const conf = $('#auth-confirm').value;
+    if(register){ const errs = validateRegister(name,email,pwd,conf); if(errs.length){ $('#auth-error').innerText = errs.join(' | '); $('#auth-error').style.display='block'; return; } state.user={name,email}; save(); hideLogin(); alert('Registered and logged in as '+name); showPage('products'); }
+    else{ if(!/^\S+@\S+\.\S+$/.test(email) || pwd.length<4){ $('#auth-error').innerText='Invalid email or password'; $('#auth-error').style.display='block'; return; } state.user={name:email.split('@')[0],email}; save(); hideLogin(); alert('Signed in as '+state.user.name); showPage('products'); }
+  });
+  $('#auth-form').addEventListener('submit',e=>e.preventDefault());
+
+  // contact
+  $('#contact-send').addEventListener('click',()=>{ alert('Message sent!'); $('#contact-name').value=''; $('#contact-email').value=''; $('#contact-msg').value=''; });
+  $('#go-contact').addEventListener('click',()=>showPage('contact'));
+
+  // customer care
+  $('#care-submit').addEventListener('click',()=>{ const note = $('#care-note').value.trim(); if(!note) return alert('Write a note'); alert('Thanks — customer care will follow up.'); $('#care-note').value=''; });
+
+  // quick actions
+  $('#load-sample').addEventListener('click',()=>{ state.cart = PRODUCTS.slice(0,3).map(p=>({id:p.id,title:p.title,price:p.price,qty:1})); save(); renderCart(); showPage('checkout'); });
+  $('#print-receipt').addEventListener('click',()=>{ if(state.lastOrder) showReceipt(state.lastOrder); else alert('No receipt yet'); });
+
+  // print last receipt when created
+  if(state.lastOrder){ /* available */ }
+}
+
+/* ---------- PAGES ---------- */
+function showPage(page){ ['page-home','page-products','page-contact','page-about','page-wishlist','page-orders'].forEach(id=>document.getElementById(id).style.display='none');
+  if(page==='home') document.getElementById('page-home').style.display='block';
+  if(page==='products') document.getElementById('page-products').style.display='block';
+  if(page==='contact') document.getElementById('page-contact').style.display='block';
+  if(page==='about') document.getElementById('page-about').style.display='block';
+  if(page==='wishlist'){ document.getElementById('page-wishlist').style.display='block'; renderWishlist(); }
+  if(page==='orders'){ document.getElementById('page-orders').style.display='block'; renderOrders(); }
+}
+
+/* ---------- DETAILS modal (simple) ---------- */
+function showDetails(id){ const p = findProduct(Number(id)); const modal = document.createElement('div'); modal.className='overlay'; modal.innerHTML = `
+  <div style="background:#fff;border-radius:10px;max-width:800px;padding:16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong>${p.title}</strong>
+      <button id="close-det">Close</button>
+    </div>
+    <div style="margin-top:8px">${p.desc}</div>
+    <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+      <div style="font-weight:700">$${formatPrice(p.price)}</div>
+      <button class="btn" id="det-add">Add to cart</button>
+      <button class="ghost" id="det-wish">${state.wishlist.find(x=>x.id===p.id)?'Remove ❤️':'Wishlist'}</button>
+    </div>
+    <div style="margin-top:12px">
+      <strong>Reviews</strong>
+      <div id="det-reviews" style="margin-top:8px;max-height:160px;overflow:auto"></div>
+      <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+        <input id="rev-name" class="input" placeholder="Your name" style="width:160px" />
+        <select id="rev-rating" class="input" style="width:120px"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select>
+        <input id="rev-text" class="input" placeholder="Share your experience" />
+        <button class="btn" id="rev-add">Add Review</button>
+      </div>
+    </div>
+  </div>`; document.body.appendChild(modal);
+  const rr = state.reviews[p.id]||[]; const rrDiv = modal.querySelector('#det-reviews'); rrDiv.innerHTML = rr.length? rr.map(r=>`<div style="border-bottom:1px solid #eef2ff;padding:8px"><strong>${r.name}</strong> <span class="muted">• ${r.rating}★</span><div class="muted small">${r.text}</div></div>`).join('') : '<div class="muted small">No reviews yet</div>';
+  modal.querySelector('#close-det').addEventListener('click',()=>modal.remove());
+  modal.querySelector('#det-add').addEventListener('click',()=>{ addToCart(p.id); modal.remove(); });
+  modal.querySelector('#det-wish').addEventListener('click',()=>{ toggleWishlist(p.id); modal.remove(); });
+  modal.querySelector('#rev-add').addEventListener('click',()=>{ const name = modal.querySelector('#rev-name').value||'Guest'; const rating = Number(modal.querySelector('#rev-rating').value); const text = modal.querySelector('#rev-text').value||''; if(!state.reviews[p.id]) state.reviews[p.id]=[]; state.reviews[p.id].unshift({name,rating,text,date:new Date().toLocaleString()}); save(); alert('Thanks for review'); modal.remove(); });
+}
+
+/* ---------- CHECKOUT UI ---------- */
+function showCheckout(){
+  const overlay = document.createElement('div'); overlay.className='overlay'; overlay.innerHTML = `
+    <div style="background:#fff;border-radius:10px;max-width:820px;padding:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center"><strong>Checkout</strong><button id="close-ck">Close</button></div>
+      <div style="display:grid;grid-template-columns:1fr 260px;gap:12px;margin-top:12px">
+        <div>
+          <div><label class="muted">Full name</label><input id="del-name" class="input" /></div>
+          <div style="margin-top:8px"><label class="muted">Address</label><input id="del-address" class="input" /></div>
+          <div style="display:flex;gap:8px;margin-top:8px"><input id="del-city" class="input" placeholder="City" /><input id="del-zip" class="input" style="width:120px" placeholder="ZIP" /></div>
+          <div style="margin-top:8px"><label class="muted">Phone</label><input id="del-phone" class="input" /></div>
+          <div style="margin-top:10px"><strong>Payment</strong><div style="margin-top:6px;"><label><input type="radio" name="pay" value="qr" checked /> QR Code</label> <label style="margin-left:8px"><input type="radio" name="pay" value="card" /> Card (demo)</label></div></div>
+          <div style="margin-top:12px"><button class="btn" id="place-order">Place Order</button></div>
+        </div>
+        <div>
+          <div style="background:#f8fafc;border-radius:8px;padding:10px"><strong>Order Summary</strong>
+            <div class="muted small" style="margin-top:8px">Items: ${state.cart.reduce((s,i)=>s+i.qty,0)}</div>
+            <div style="margin-top:6px;font-size:18px;font-weight:700">$${formatPrice(state.cart.reduce((s,i)=>s+i.price*i.qty,0))}</div>
+            <div id="ck-qr" style="margin-top:12px;text-align:center"></div>
+          </div>
+        </div>
+      </div>
+    </div>`; document.body.appendChild(overlay);
+  overlay.querySelector('#close-ck').addEventListener('click',()=>overlay.remove());
+  overlay.querySelector('#place-order').addEventListener('click',()=>{ const delivery = { name:$('#del-name').value.trim(), address:$('#del-address').value.trim(), city:$('#del-city').value.trim(), zip:$('#del-zip').value.trim(), phone:$('#del-phone').value.trim() }; const paymentMethod = overlay.querySelector('input[name="pay"]:checked').value; placeOrder(delivery,paymentMethod); overlay.remove(); if(state.lastOrder) showReceipt(state.lastOrder); });
+  const total = state.cart.reduce((s,i)=>s+i.price*i.qty,0);
+  const qrData = `NovaStore;Amount:${formatPrice(total)}`;
+  const img = document.createElement('img'); img.src = `https://chart.googleapis.com/chart?cht=qr&chs=180x180&chl=${encodeURIComponent(qrData)}`;
+  overlay.querySelector('#ck-qr').appendChild(img);
+}
+
+/* ---------- INIT ---------- */
+init();
+
+</script>
+</body>
+</html>
